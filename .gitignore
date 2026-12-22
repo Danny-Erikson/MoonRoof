@@ -12,3 +12,21 @@
 node_modules/
 src/main/frontend/generated/
 vite.generated.ts
+
+#Deploy
+deploy.sh
+
+# Vaadin generated configuration
+tsconfig.json
+types.d.ts
+vite.config.ts
+
+# Environment and logs
+.env
+*.log
+
+# SQLite
+*.db
+*.db-shm
+*.db-wal
+*.db-journal

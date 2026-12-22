@@ -1,1 +1,5 @@
-/* Add your styles here */
+.dashboard {
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: pan-y;
+}
