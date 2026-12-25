@@ -1,4 +1,4 @@
-package com.dannyerikson.components;
+package com.dannyerikson.dashboard.components;
 
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.HasComponents;
