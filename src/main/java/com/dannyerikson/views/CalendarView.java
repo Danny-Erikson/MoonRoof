@@ -5,11 +5,11 @@ import com.vaadin.flow.component.html.H1;
 
 public class CalendarView extends Div {
 
-    public CalendarView() {
+    public CalendarView(long profileId) {
         addClassName("moonroof-screen");
 
         getStyle().set("background", "#392951");
 
-        add(new H1("Calendar"));
+        add(new H1("Calendar" + profileId));
     }
 }
