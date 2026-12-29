@@ -1,26 +1,25 @@
-# My Application
+# MoonRoof
 
-A Spring Boot + Vaadin project. Build your UI in pure Java — no HTML, no JavaScript.
+MoonRoof is a Spring Boot and Vaadin dashboard. It opens the household carousel at [http://localhost:8181](http://localhost:8181).
 
-> **New to Vaadin?** The 5-minute [Quickstart](https://vaadin.com/quickstart) walks you from here to your first running app, a live code change, and an AI-assisted edit with Copilot.
+## Build and run
 
----
-
-## Fastest start — no plugin needed
-
-From the project folder:
+The project targets JDK 27 by default. Run these commands from the project root.
 
 ```bash
-./mvnw spring-boot:run        # Windows: mvnw.cmd spring-boot:run
+./mvnw clean package
+java -jar target/moonroof-1.0-SNAPSHOT.jar
 ```
 
-Then open **http://localhost:8080**.
+With JDK 21, use `./mvnw clean package -Djava.version=21` for the build. On Windows, use `mvnw.cmd` in place of `./mvnw`. For development, run `./mvnw spring-boot:run`. To change the port, set the `PORT` environment variable.
 
-The first start takes ~30 seconds while Maven downloads dependencies. This project has no views yet, so the browser shows a *Could not navigate to ''* (route not found) page. That means the app is running: add your first view, a class annotated with `@Route("")`, to replace it.
+SQLite opens `Data.db` in the **working directory**. To keep your existing profiles, start the JAR from the directory that contains that file. Starting in an empty directory creates a database with the sample profiles. Stop the running server with Ctrl+C before restarting it.
 
-> **Port 8080 already in use?** Stop the other process, or set `server.port=8081` in `src/main/resources/application.properties` and open that port instead.
->
-> **To stop the app:** press `Ctrl+C` in the terminal (or the red Stop button if you launched from your IDE).
+## If startup fails with `ClassNotFoundException: Profile`
+
+The original JAR contained an incomplete build of `LoginService`. Its `activeProfile()` method referenced the unqualified type `Profile` even though the source correctly imports `com.dannyerikson.profile.Profile`.
+
+After applying the updated POM, reload the Java project in your IDE and run `./mvnw clean package` from the terminal. The `m2e-build` profile directs m2e builds to `target-ide/`. The command-line build uses `target/`. The startup test initializes Spring and the household carousel with a temporary database. Keep tests enabled when packaging.
 
 ## Optional upgrade — instant hotswap
 
@@ -32,7 +31,7 @@ Running with `spring-boot:run` works, but Java code changes need a server restar
 
 This is what makes the edit-and-see-it loop feel instant — and it's required for the AI edits in [Vaadin Copilot](https://vaadin.com/docs/latest/tools/copilot).
 
-> **Run the app one way at a time.** `./mvnw spring-boot:run`, your IDE, and the Dev Loop all serve on port 8080, so stop one before starting another. If an AI coding agent edits the code for you, use the Dev Loop instead of the IDE — see [Agentic Development](#agentic-development).
+> **Run the app one way at a time.** `./mvnw spring-boot:run`, your IDE, and the Dev Loop all serve on port 8181, so stop one before starting another. If an AI coding agent edits the code for you, use the Dev Loop instead of the IDE — see [Agentic Development](#agentic-development).
 
 ---
 
@@ -64,7 +63,7 @@ Once it is enabled, start the application through the Dev Loop, and leave the pa
 ```
 
 The Dev Loop owns the application process and brings its own Hotswap Agent, so do not also start the application with
-`./mvnw spring-boot:run` or an IDE run or debug configuration: the second launcher fights the Dev Loop for port 8080. Use
+`./mvnw spring-boot:run` or an IDE run or debug configuration: the second launcher fights the Dev Loop for port 8181. Use
 `.vaadin/vaadin-dev status` to see whether the application is running, and `.vaadin/vaadin-dev restart` instead of
 restarting it from the IDE.
 
@@ -76,8 +75,8 @@ see the [Dev Loop tutorial](https://vaadin.com/docs/v25/building-apps/agentic-de
 ## Build for production
 
 ```bash
-./mvnw package
-java -jar target/*.jar
+./mvnw clean package
+java -jar target/moonroof-1.0-SNAPSHOT.jar
 ```
 
 To build a Docker image, run:
@@ -95,10 +94,10 @@ docker build --secret id=proKey,src=$HOME/.vaadin/proKey -t my-application:lates
 To run the image, run:
 
 ```bash
-docker run -p 8080:8080 -m 2g my-application:latest
+docker run -p 8181:8181 -m 2g my-application:latest
 ```
 
-The application is then available at http://localhost:8080. The `-m` option sets the memory limit of the container. The
+The application is then available at http://localhost:8181. The `-m` option sets the memory limit of the container. The
 application uses up to 75% of it for the Java heap, which holds the UI state of all users, so adjust the limit to fit
 your application.
 

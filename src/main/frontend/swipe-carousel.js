@@ -2,6 +2,9 @@ const SWIPE_DISTANCE = 50; // CSS pixels from the starting point at release
 const DRAG_SLOP = 5; // Ignore tiny movements when tapping
 const SETTLE_MS = 230;
 
+const PULL_EDGE = 40;      // pointer must start this close to the top edge
+const PULL_DISTANCE = 60;  // downward travel that opens the account menu
+
 const controls = [
   "a[href]",
   "button",
@@ -18,6 +21,7 @@ const controls = [
 
 class SwipeCarousel extends HTMLElement {
   #drag = null;
+  #pull = null; // top-edge gesture, reported to the server as "moonroof-pull-down"
   #frame = null;
   #position = null; // In page widths. Can go below zero or beyond the last page.
   #targetPage = null;
@@ -29,6 +33,12 @@ class SwipeCarousel extends HTMLElement {
     super();
 
     this.addEventListener("pointerdown", (e) => {
+      if (!this.#pull && e.clientY - this.getBoundingClientRect().top <= PULL_EDGE) {
+        // A pull from the top edge belongs to the account menu, not to the carousel.
+        this.#pull = { id: e.pointerId, y: e.clientY, fired: false };
+        return;
+      }
+
       if (
         this.#drag ||
         !e.isPrimary ||
@@ -43,6 +53,15 @@ class SwipeCarousel extends HTMLElement {
     });
 
     this.addEventListener("pointermove", (e) => {
+      const pull = this.#pull;
+      if (pull?.id === e.pointerId) {
+        if (!pull.fired && e.clientY - pull.y >= PULL_DISTANCE) {
+          pull.fired = true;
+          this.dispatchEvent(new CustomEvent("moonroof-pull-down", { bubbles: true }));
+        }
+        return;
+      }
+
       const drag = this.#drag;
       if (drag?.id !== e.pointerId) return;
 
@@ -90,6 +109,8 @@ class SwipeCarousel extends HTMLElement {
   }
 
   #finish(e, cancelled) {
+    if (this.#pull?.id === e.pointerId) this.#pull = null;
+
     const drag = this.#drag;
     if (drag?.id !== e.pointerId) return;
     this.#drag = null;
@@ -187,6 +208,7 @@ class SwipeCarousel extends HTMLElement {
 
   disconnectedCallback() {
     this.#drag = null;
+    this.#pull = null;
     if (this.#frame !== null) cancelAnimationFrame(this.#frame);
     this.#restoreSnap();
   }
