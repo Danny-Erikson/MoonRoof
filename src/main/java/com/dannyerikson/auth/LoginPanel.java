@@ -7,12 +7,15 @@ import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.H2;
 import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.component.icon.Icon;
+import com.vaadin.flow.component.icon.VaadinIcon;
+import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.textfield.PasswordField;
 import com.vaadin.flow.shared.Registration;
 
 /**
- * Overlay that slides down from the top edge. Pull down on any screen to open it:
- * sign-in list when nobody is signed in, a logout button when someone is.
+ * Overlay that slides down from the top edge. Pull down on any screen to open
+ * it: sign-in list when nobody is signed in, a logout button when someone is.
  */
 public class LoginPanel extends Div {
 
@@ -76,7 +79,8 @@ public class LoginPanel extends Div {
         card.add(new H2("Account"));
 
         User current = loginService.currentUser();
-
+        
+        // Logged in state
         if (current != null) {
             card.add(new Span("Signed in as " + current.username()));
 
@@ -90,7 +94,10 @@ public class LoginPanel extends Div {
             return;
         }
 
-        card.add(new Span("Nobody is signed in — showing household screens."));
+        // Logged out state
+        card.add(new Span("Nobody is signed in"));
+
+        HorizontalLayout names = new HorizontalLayout();
 
         for (User user : loginService.findAllUsers()) {
             Button pick = new Button(user.username());
@@ -98,18 +105,22 @@ public class LoginPanel extends Div {
                 selectedUser = user;
                 render();
             });
-            card.add(pick);
+            names.add(pick);
         }
+
+        card.add(names);
 
         if (selectedUser == null) {
             return;
         }
 
-        card.add(new Span("Signed in as " + selectedUser.username()));
+        // Logging in state
+        card.add(new Span("Sign in as " + selectedUser.username()));
 
         PasswordField pin = new PasswordField("PIN");
         pin.getElement().setAttribute("inputmode", "numeric");
         pin.setAutofocus(true);
+        pin.setMaxLength(4);
 
         Button signIn = new Button("Sign in");
         signIn.addClickListener(event -> {
@@ -122,6 +133,33 @@ public class LoginPanel extends Div {
             }
         });
 
-        card.add(pin, signIn);
+        card.add(pin);
+
+        Div pinPad = new Div();
+        pinPad.addClassName("moonroof-panel-pinpad");
+        for (int i = 1; i <= 9; i++) {
+            Button button = new Button(String.valueOf(i));
+            pinPad.add(button);
+            button.addClickListener(event -> {
+            pin.setValue(pin.getValue() + button.getText());
+            });
+        }
+        Button home = new Button(new Icon(VaadinIcon.HOME));
+        home.addClickListener(event -> {
+            selectedUser = null;
+            render();
+        });
+        Button zero = new Button("0");
+        zero.addClickListener(event -> pin.setValue(pin.getValue() + zero.getText()));
+        Button back = new Button(new Icon(VaadinIcon.ARROW_LEFT));
+        back.addClickListener(event -> {
+            if (!pin.getValue().isEmpty()) {
+                pin.setValue(pin.getValue().substring(0, pin.getValue().length() - 1));
+            }
+        });
+        pinPad.add(home, zero, back);
+
+        card.add(pinPad);
+        card.add(signIn);
     }
 }

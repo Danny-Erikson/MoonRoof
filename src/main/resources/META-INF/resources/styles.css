@@ -28,24 +28,37 @@
 .moonroof-panel-card {
   position: absolute;
   top: 0;
-  left: 0;
-  right: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(600px, 90%);
+  height: 55vh;
+  box-sizing: border-box;
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   align-items: center;
-  gap: 0.75rem;
-  padding: 1rem 1.25rem;
+  justify-content: center;
+  gap: 1rem;
+  padding: 2rem;
   background: #16263e;
   color: white;
   font-family: system-ui, sans-serif;
+  border-radius: 0 0 1.5rem 1.5rem;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
 }
 
 .moonroof-panel-card > h2 {
   margin: 0;
-  font-size: 1.1rem;
+  font-size: 1.5rem;
   letter-spacing: -0.02em;
+  color: white;
 }
 
 .moonroof-panel-error {
   color: #ff9b9b;
+}
+
+.moonroof-panel-pinpad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.75rem;
 }
