@@ -14,7 +14,7 @@ public class WeatherView extends Div {
         getStyle().set("background", "#121212");
 
         Image weatherIcon = new Image(
-                "images/weather/clear-day.svg",
+                "images/weather/0-clear-day.svg",
                 "Sunny"
         );
 
