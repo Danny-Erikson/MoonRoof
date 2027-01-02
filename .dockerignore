@@ -10,3 +10,11 @@ node_modules/
 .classpath
 *.iml
 .DS_Store
+
+**/target/
+**/target-ide/
+**/node_modules/
+**/src/main/frontend/generated/
+**/*.db
+**/*.db-*
+.env

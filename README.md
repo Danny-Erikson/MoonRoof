@@ -1,124 +1,92 @@
 # MoonRoof
 
-MoonRoof is a Spring Boot and Vaadin dashboard. It opens the household carousel at [http://localhost:8181](http://localhost:8181).
+MoonRoof has two applications and a shared Java library. The dashboard runs on the Raspberry Pi. Studio creates a SQLite database on your desktop for the dashboard to use.
 
-## Build and run
+| Module | What lives here | Maven output |
+| --- | --- | --- |
+| `core/` | Users, profiles, screens, weather data, PIN hashing, shared SQL, Spring JDBC repositories and database creation | `moonroof-core` library |
+| `server/` | Spring Boot, Vaadin, login state, the carousel, weather client, static assets and frontend bundles | Executable `moonroof-server` JAR |
+| `studio/` | JavaFX setup window for users and ordered screen layouts | Executable `moonroof-studio` JAR |
 
-The project targets JDK 27 by default. Run these commands from the project root.
+Both apps package Core. Deploy only the server JAR to the Pi. Studio runs independently and includes JavaFX libraries for the OS and CPU used to build it.
 
-```bash
-./mvnw clean package
-java -jar target/moonroof-1.0-SNAPSHOT.jar
-```
+## Build from the repository root
 
-With JDK 21, use `./mvnw clean package -Djava.version=21` for the build. On Windows, use `mvnw.cmd` in place of `./mvnw`. For development, run `./mvnw spring-boot:run`. To change the port, set the `PORT` environment variable.
-
-## Spring Boot and SQLite
-
-MoonRoof opens `Data.db` in its **working directory**. To use an existing installation, stop the old dashboard, back up the database, then run the new JAR from that same directory. You can also pin the location when launching from another directory. For example, on the Pi, if your database is in `~/MoonRoof`, run
+Open the root `pom.xml` in your IDE and reload Maven. The project targets Java 27 by default. With JDK 21 or a Pi running Java 21, add `-Djava.version=21` to every Maven command. Use `clean` when changing Java versions to remove incompatible classes. Use `mvnw.cmd` on Windows.
 
 ```bash
-MOONROOF_DB="$HOME/MoonRoof/Data.db" java -jar target/moonroof-1.0-SNAPSHOT.jar
+./mvnw clean verify
 ```
 
-Use a path to a file in an existing writable folder. A new database starts with the Home carousel and the two original sample accounts. Check the path if you unexpectedly see sample data. The existing SQLite tables, profile IDs, screen order, and PIN hash format need no conversion.
-
-- Spring Boot configures the SQLite data source and one HikariCP connection for the dashboard. Every new connection enables foreign keys. See `src/main/resources/application.properties`.
-- Boot runs `src/main/resources/database/schema.sql` at startup. The script creates missing tables and adds the sample rows only if there were no application tables. Deleting a sample user or screen is permanent across restarts.
-- `UserRepository` and `ProfileRepository` use Spring's `JdbcClient`. The profile query loads screens in display order and keeps profiles with no screens.
-- If you add a new `ScreenType`, update the SQL check constraint too. Existing SQLite tables need an explicit migration for constraint changes.
-
-Run `./mvnw test` to exercise startup, the carousel, login, restart behavior, and SQLite constraints using temporary databases.
-
-## If startup fails with `ClassNotFoundException: Profile`
-
-The original JAR contained an incomplete build of `LoginService`. Its `activeProfile()` method referenced the unqualified type `Profile` even though the source correctly imports `com.dannyerikson.profile.Profile`.
-
-After applying the updated POM, reload the Java project in your IDE and run `./mvnw clean package` from the terminal. The `m2e-build` profile directs m2e builds to `target-ide/`. The command-line build uses `target/`. The startup test initializes Spring and the household carousel with a temporary database. Keep tests enabled when packaging.
-
-## Optional upgrade — instant hotswap
-
-Running with `spring-boot:run` works, but Java code changes need a server restart. For **live reload** — edit Java, see it in the browser without restarting — install the **Vaadin plugin** and start the app through it:
-
-- **IntelliJ IDEA:** install *Vaadin* from the JetBrains Marketplace → **Debug using Hotswap Agent** (dropdown next to Run). *Just installed it? Let IntelliJ finish indexing, or restart it, if the menu item isn't there yet.*
-- **VS Code:** install the *Vaadin* extension → **Vaadin: Debug using Hotswap Agent** from the command palette.
-- **Eclipse:** install the *Vaadin* plugin → right-click the project → **Run As → Vaadin Application**.
-
-This is what makes the edit-and-see-it loop feel instant — and it's required for the AI edits in [Vaadin Copilot](https://vaadin.com/docs/latest/tools/copilot).
-
-> **Run the app one way at a time.** `./mvnw spring-boot:run`, your IDE, and the Dev Loop all serve on port 8181, so stop one before starting another. If an AI coding agent edits the code for you, use the Dev Loop instead of the IDE — see [Agentic Development](#agentic-development).
-
----
-
-## Ask your AI assistant about Vaadin (optional)
-
-If you use Claude Code, Cursor, or another AI coding assistant, connect it to the **Vaadin MCP server** so it answers against real Vaadin docs and the exact API of your installed version — instead of guessing from outdated training data.
-
-The one-time setup is described in [Vaadin MCP server](https://vaadin.com/docs/latest/building-apps/mcp).
-
----
-
-## Agentic Development
-
-If you develop with an AI coding agent, such as Claude Code or Codex, enable the Vaadin Dev Loop. It lets the agent make
-its changes live in the running application with a single command, and tells it whether they took effect, without
-restarting the application or checking screenshots. To enable it, run:
+For a smaller build, pick one command. The `-am` option also builds Core.
 
 ```bash
-./mvnw vaadin:install-dev-cli
+./mvnw -pl server -am clean package
+./mvnw -pl studio -am clean package
+./mvnw -pl core test
 ```
 
-This installs the Dev Loop CLI into `.vaadin/`, and skills that teach your agent how to use it into `.agents/skills/` and
-`.claude/skills/`. Commit these files with the rest of the project, and run the command again after upgrading Vaadin.
+Maven writes to each module's `target/`. Eclipse and VS Code's m2e compiler use `target-ide/` in each module. If you have a local deployment script, change the source JAR to `server/target/moonroof-server-1.0-SNAPSHOT.jar`. The remote file can keep its existing `moonroof.jar` name.
 
-Once it is enabled, start the application through the Dev Loop, and leave the page open in the browser:
+## Run the dashboard
 
 ```bash
-.vaadin/vaadin-dev start      # Windows: .vaadin\vaadin-dev.cmd start
+java -jar server/target/moonroof-server-1.0-SNAPSHOT.jar
 ```
 
-The Dev Loop owns the application process and brings its own Hotswap Agent, so do not also start the application with
-`./mvnw spring-boot:run` or an IDE run or debug configuration: the second launcher fights the Dev Loop for port 8181. Use
-`.vaadin/vaadin-dev status` to see whether the application is running, and `.vaadin/vaadin-dev restart` instead of
-restarting it from the IDE.
+Open [localhost on port 8181](http://localhost:8181). Set `PORT` to change the port. Pull down from the top of the carousel to sign in. The active profile applies to all tabs on the display.
 
-The Dev Loop is a preview feature. To learn more, including how to give your agent access to the Vaadin documentation,
-see the [Dev Loop tutorial](https://vaadin.com/docs/v25/building-apps/agentic-development/dev-loop-tutorial).
-
----
-
-## Build for production
+The default database is `Data.db` in the **process working directory**. Starting from the repository root preserves the original location. To use an existing database elsewhere, set its absolute path before starting the server. For example, on the Pi with the JAR already deployed, run
 
 ```bash
-./mvnw clean package
-java -jar target/moonroof-1.0-SNAPSHOT.jar
+MOONROOF_DB="$HOME/MoonRoof/Data.db" java -jar "$HOME/MoonRoof/moonroof.jar"
 ```
 
-To build a Docker image, run:
+The file's parent directory must exist and be writable. If the dashboard shows sample accounts unexpectedly, check the path. The server adds the original sample accounts only on an empty first run. Existing IDs, PIN hashes and screen order carry over.
+
+## Create a database in Studio
 
 ```bash
-docker build -t my-application:latest .
+java -jar studio/target/moonroof-studio-1.0-SNAPSHOT.jar
 ```
 
-If you use commercial components, pass the license key as a build secret:
+1. Choose the screens visible to everyone in **Household**. Use the arrows to reorder them. A layout can contain several screens of the same type.
+2. Optionally select **Add user**. Give each person a name, a four-digit PIN and a personal layout. Close a user tab to discard that draft.
+3. Select **Create database…** and choose a new file. Studio exports one household layout and one profile per user. It preserves leading zeros in PINs and stores only hashes.
+4. For a fresh installation, copy the exported file to the Pi before starting the dashboard. To try a different file on an existing installation, stop the dashboard and set `MOONROOF_DB` to the new path. Keep the original file as a backup.
+
+Studio creates new files only. Its drafts stay in memory until you export. It does not edit existing databases or configure weather locations. The current dashboard screens retain their original placeholder content.
+
+On Linux the Studio JAR needs a graphical desktop with GTK 3. The single-JAR launcher loads JavaFX from the classpath, which can produce a JavaFX unnamed-module warning. Rebuild Studio on the destination platform when switching OS or CPU architecture.
+
+## Development
+
+For Spring Boot development mode, install the parent and Core locally first. The server process starts in `server/`, so set an absolute database path to keep using the root database.
 
 ```bash
-docker build --secret id=proKey,src=$HOME/.vaadin/proKey -t my-application:latest .
+./mvnw -pl core -am clean install
+MOONROOF_DB="$PWD/Data.db" ./mvnw -pl server clean spring-boot:run
 ```
 
-To run the image, run:
+Repeat the install step after changes to Core, or run `com.dannyerikson.Application` from the imported Maven workspace. The desktop entry point is `com.dannyerikson.studio.StudioLauncher`. Keep the server working directory at `server/` for Vaadin development and point `MOONROOF_DB` at the intended file.
+
+- The root POM manages versions and modules. Boot configures the server data source. `DashboardDataConfiguration` wires the shared repositories with Boot's `JdbcClient`.
+- `core/src/main/resources/database/schema.sql` defines the tables. The server runs `check-first-run.sql`, the shared schema and `sample-data.sql` on one connection. Studio uses the same schema and inserts only the selected profiles.
+- New screen types need entries in `ScreenType`, the schema constraint and `CarouselFactory`. Existing databases need an explicit migration if constraints change.
+- `./mvnw test` uses temporary databases for export, login, carousel order, constraints, restart behavior and file preservation.
+- The custom swipe component and its CSS live under `server/src/main/frontend/`. Vaadin bundles and npm files live under `server/`. See the [Vaadin documentation](https://vaadin.com/docs/latest) for IDE hotswap and the [Dev Loop](https://vaadin.com/docs/v25/building-apps/agentic-development/dev-loop-tutorial).
+
+## Docker
+
+Build from the repository root. The Dockerfile packages Server and Core. This example uses a named volume so the database survives container replacement.
 
 ```bash
-docker run -p 8181:8181 -m 2g my-application:latest
+docker build -t moonroof .
+docker run --rm -p 8181:8181 -v moonroof-data:/application/data -e MOONROOF_DB=/application/data/Data.db moonroof
 ```
 
-The application is then available at http://localhost:8181. The `-m` option sets the memory limit of the container. The
-application uses up to 75% of it for the Java heap, which holds the UI state of all users, so adjust the limit to fit
-your application.
+The database directory needs write access for the container's `app` user. If you use commercial Vaadin components, pass the license as a build secret as shown in the Dockerfile.
 
-## Learn more
+## Credits
 
-- [Vaadin Quickstart](https://vaadin.com/quickstart) — the 5-minute getting-started path
-- [Components](https://vaadin.com/docs/latest/components) — 50+ UI components, all callable from Java
-- [Vaadin Copilot](https://vaadin.com/docs/latest/tools/copilot) — visual + AI editing in the browser
-- [Full documentation](https://vaadin.com/docs)
+[Meteocons](server/src/main/resources/static/images/weather/IconCredit.md) by Bas Milius, flat style, MIT license.
