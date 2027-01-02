@@ -79,8 +79,8 @@ public class LoginPanel extends Div {
         card.add(new H2("Account"));
 
         User current = loginService.currentUser();
-        
-        // Logged in state
+
+        //! Logged in state
         if (current != null) {
             card.add(new Span("Signed in as " + current.username()));
 
@@ -94,7 +94,7 @@ public class LoginPanel extends Div {
             return;
         }
 
-        // Logged out state
+        //! Logged out state
         card.add(new Span("Nobody is signed in"));
 
         HorizontalLayout names = new HorizontalLayout();
@@ -114,7 +114,7 @@ public class LoginPanel extends Div {
             return;
         }
 
-        // Logging in state
+        //! Logging in state
         card.add(new Span("Sign in as " + selectedUser.username()));
 
         PasswordField pin = new PasswordField("PIN");
@@ -134,14 +134,18 @@ public class LoginPanel extends Div {
         });
 
         card.add(pin);
+        renderPinPad(pin);
+        card.add(signIn);
+    }
 
+    private void renderPinPad(PasswordField pin) {
         Div pinPad = new Div();
         pinPad.addClassName("moonroof-panel-pinpad");
         for (int i = 1; i <= 9; i++) {
             Button button = new Button(String.valueOf(i));
             pinPad.add(button);
             button.addClickListener(event -> {
-            pin.setValue(pin.getValue() + button.getText());
+                pin.setValue(pin.getValue() + button.getText());
             });
         }
         Button home = new Button(new Icon(VaadinIcon.HOME));
@@ -160,6 +164,5 @@ public class LoginPanel extends Div {
         pinPad.add(home, zero, back);
 
         card.add(pinPad);
-        card.add(signIn);
     }
 }
