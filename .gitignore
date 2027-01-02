@@ -30,3 +30,7 @@ vite.config.ts
 *.db-shm
 *.db-wal
 *.db-journal
+
+# Build Files
+/target/
+/target-ide/
