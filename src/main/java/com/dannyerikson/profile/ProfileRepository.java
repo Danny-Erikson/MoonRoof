@@ -1,148 +1,81 @@
 package com.dannyerikson.profile;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
+import org.springframework.dao.support.DataAccessUtils;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 import com.dannyerikson.dashboard.ScreenType;
-import com.dannyerikson.database.DatabaseManager;
 
 @Repository
 public class ProfileRepository {
 
-    private static final String SELECT_PROFILE = """
-            SELECT ProfileID, UserID, ProfileName
-            FROM Profiles
-            WHERE ProfileID = ?
+    private static final String SELECT_PROFILES = """
+            SELECT p.ProfileID, p.UserID, p.ProfileName, s.ScreenID, s.ScreenType, s.DisplayOrder
+            FROM Profiles p
+            LEFT JOIN Screens s ON s.ProfileID = p.ProfileID
             """;
+    private static final String ORDER_BY = " ORDER BY p.ProfileID, s.DisplayOrder, s.ScreenID";
 
-    private static final String SELECT_SCREENS = """
-            SELECT ScreenID, ScreenType, DisplayOrder
-            FROM Screens
-            WHERE ProfileID = ?
-            ORDER BY DisplayOrder
-            """;
+    private final JdbcClient jdbc;
 
-    private final DatabaseManager database;
-
-    public ProfileRepository(DatabaseManager database) {
-        this.database = database;
+    public ProfileRepository(JdbcClient jdbc) {
+        this.jdbc = jdbc;
     }
 
     public List<Profile> findAll() {
-        try (Connection conn = database.getConnection()) {
-
-            List<Long> profileIds = new ArrayList<>();
-
-            try (PreparedStatement stmt = conn.prepareStatement(
-                    "SELECT ProfileID FROM Profiles ORDER BY ProfileID")) {
-
-                try (ResultSet rows = stmt.executeQuery()) {
-                    while (rows.next()) {
-                        profileIds.add(rows.getLong("ProfileID"));
-                    }
-                }
-            }
-
-            List<Profile> profiles = new ArrayList<>();
-            for (long profileId : profileIds) {
-                profiles.add(readProfile(conn, profileId));
-            }
-
-            return List.copyOf(profiles);
-        } catch (SQLException e) {
-            throw new IllegalStateException("Could not read profiles", e);
-        }
+        return readProfiles(jdbc.sql(SELECT_PROFILES + ORDER_BY));
     }
 
     public Profile findByProfileId(long profileId) {
-        try (Connection conn = database.getConnection()) {
-            return readProfile(conn, profileId);
-        } catch (SQLException e) {
-            throw new IllegalStateException("Could not read profile " + profileId, e);
-        }
+        String sql = SELECT_PROFILES + "WHERE p.ProfileID = :profileId" + ORDER_BY;
+        return readOne(jdbc.sql(sql).param("profileId", profileId));
     }
 
-    // Household mode is the profile used when nobody is signed in.
+    // Select the first matching profile before joining, so we keep all of its screens.
     public Profile findHousehold() {
-        try (Connection conn = database.getConnection()) {
-
-            try (PreparedStatement stmt = conn.prepareStatement(
-                    "SELECT ProfileID FROM Profiles WHERE IsHousehold = 1 ORDER BY ProfileID LIMIT 1");
-                 ResultSet rows = stmt.executeQuery()) {
-
-                if (!rows.next()) {
-                    return null;
-                }
-                return readProfile(conn, rows.getLong("ProfileID"));
-            }
-        } catch (SQLException e) {
-            throw new IllegalStateException("Could not read the household profile", e);
-        }
+        String sql = SELECT_PROFILES + """
+                WHERE p.ProfileID = (SELECT MIN(ProfileID) FROM Profiles WHERE IsHousehold = 1)
+                """ + ORDER_BY;
+        return readOne(jdbc.sql(sql));
     }
 
     public Profile findByUserId(long userId) {
-        try (Connection conn = database.getConnection()) {
-
-            try (PreparedStatement stmt = conn.prepareStatement(
-                    "SELECT ProfileID FROM Profiles WHERE UserID = ? ORDER BY ProfileID LIMIT 1")) {
-                stmt.setLong(1, userId);
-
-                try (ResultSet rows = stmt.executeQuery()) {
-                    if (!rows.next()) {
-                        return null;
-                    }
-                    return readProfile(conn, rows.getLong("ProfileID"));
-                }
-            }
-        } catch (SQLException e) {
-            throw new IllegalStateException("Could not read profile for user " + userId, e);
-        }
+        String sql = SELECT_PROFILES + """
+                WHERE p.ProfileID = (SELECT MIN(ProfileID) FROM Profiles WHERE UserID = :userId)
+                """ + ORDER_BY;
+        return readOne(jdbc.sql(sql).param("userId", userId));
     }
 
-    // Screens come back in display order so the carousel matches the stored configuration.
-    private Profile readProfile(Connection conn, long profileId) throws SQLException {
-
-        String profileName;
-        Long userId;
-
-        try (PreparedStatement stmt = conn.prepareStatement(SELECT_PROFILE)) {
-            stmt.setLong(1, profileId);
-
-            try (ResultSet rows = stmt.executeQuery()) {
-                if (!rows.next()) {
-                    return null;
-                }
-                profileName = rows.getString("ProfileName");
-                userId = nullableLong(rows, "UserID");
-            }
-        }
-
-        List<ProfileScreen> screens = new ArrayList<>();
-
-        try (PreparedStatement stmt = conn.prepareStatement(SELECT_SCREENS)) {
-            stmt.setLong(1, profileId);
-
-            try (ResultSet rows = stmt.executeQuery()) {
-                while (rows.next()) {
-                    screens.add(new ProfileScreen(
-                            rows.getLong("ScreenID"),
-                            ScreenType.valueOf(rows.getString("ScreenType")),
-                            rows.getInt("DisplayOrder")));
-                }
-            }
-        }
-
-        return new Profile(profileId, userId, profileName, List.copyOf(screens));
+    private static Profile readOne(JdbcClient.StatementSpec query) {
+        return DataAccessUtils.singleResult(readProfiles(query));
     }
 
-    private static Long nullableLong(ResultSet rows, String column) throws SQLException {
-        long value = rows.getLong(column);
-        return rows.wasNull() ? null : value;
+    private record ProfileInfo(long id, Long userId, String name) {}
+
+    // A LEFT JOIN keeps profiles with no screens. Group the ordered rows in one pass.
+    private static List<Profile> readProfiles(JdbcClient.StatementSpec query) {
+        Map<ProfileInfo, List<ProfileScreen>> profiles = new LinkedHashMap<>();
+        query.query(row -> {
+            // SQLite's typed getObject rejects SQL NULL for the household's UserID.
+            long id = row.getLong("UserID");
+            Long userId = row.wasNull() ? null : id;
+            var info = new ProfileInfo(row.getLong("ProfileID"), userId, row.getString("ProfileName"));
+            var screens = profiles.computeIfAbsent(info, ignored -> new ArrayList<>());
+            long screenId = row.getLong("ScreenID");
+            if (!row.wasNull()) {
+                screens.add(new ProfileScreen(screenId, ScreenType.valueOf(row.getString("ScreenType")),
+                        row.getInt("DisplayOrder")));
+            }
+        });
+
+        return profiles.entrySet().stream().map(entry -> {
+            var info = entry.getKey();
+            return new Profile(info.id(), info.userId(), info.name(), List.copyOf(entry.getValue()));
+        }).toList();
     }
 }

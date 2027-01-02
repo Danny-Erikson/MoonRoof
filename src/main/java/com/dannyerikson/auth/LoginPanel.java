@@ -144,9 +144,9 @@ public class LoginPanel extends Div {
         for (int i = 1; i <= 9; i++) {
             Button button = new Button(String.valueOf(i));
             pinPad.add(button);
-            button.addClickListener(event -> {
-                pin.setValue(pin.getValue() + button.getText());
-            });
+            button.addClickListener(event
+                    -> appendDigit(pin, button.getText())
+            );
         }
         Button home = new Button(new Icon(VaadinIcon.HOME));
         home.addClickListener(event -> {
@@ -154,7 +154,9 @@ public class LoginPanel extends Div {
             render();
         });
         Button zero = new Button("0");
-        zero.addClickListener(event -> pin.setValue(pin.getValue() + zero.getText()));
+        zero.addClickListener(event
+                -> appendDigit(pin, zero.getText())
+        );
         Button back = new Button(new Icon(VaadinIcon.ARROW_LEFT));
         back.addClickListener(event -> {
             if (!pin.getValue().isEmpty()) {
@@ -164,5 +166,11 @@ public class LoginPanel extends Div {
         pinPad.add(home, zero, back);
 
         card.add(pinPad);
+    }
+
+    private void appendDigit(PasswordField pin, String digit) {
+        if (pin.getValue().length() < pin.getMaxLength()) {
+            pin.setValue(pin.getValue() + digit);
+        }
     }
 }

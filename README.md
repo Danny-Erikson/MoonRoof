@@ -13,7 +13,22 @@ java -jar target/moonroof-1.0-SNAPSHOT.jar
 
 With JDK 21, use `./mvnw clean package -Djava.version=21` for the build. On Windows, use `mvnw.cmd` in place of `./mvnw`. For development, run `./mvnw spring-boot:run`. To change the port, set the `PORT` environment variable.
 
-SQLite opens `Data.db` in the **working directory**. To keep your existing profiles, start the JAR from the directory that contains that file. Starting in an empty directory creates a database with the sample profiles. Stop the running server with Ctrl+C before restarting it.
+## Spring Boot and SQLite
+
+MoonRoof opens `Data.db` in its **working directory**. To use an existing installation, stop the old dashboard, back up the database, then run the new JAR from that same directory. You can also pin the location when launching from another directory. For example, on the Pi, if your database is in `~/MoonRoof`, run
+
+```bash
+MOONROOF_DB="$HOME/MoonRoof/Data.db" java -jar target/moonroof-1.0-SNAPSHOT.jar
+```
+
+Use a path to a file in an existing writable folder. A new database starts with the Home carousel and the two original sample accounts. Check the path if you unexpectedly see sample data. The existing SQLite tables, profile IDs, screen order, and PIN hash format need no conversion.
+
+- Spring Boot configures the SQLite data source and one HikariCP connection for the dashboard. Every new connection enables foreign keys. See `src/main/resources/application.properties`.
+- Boot runs `src/main/resources/database/schema.sql` at startup. The script creates missing tables and adds the sample rows only if there were no application tables. Deleting a sample user or screen is permanent across restarts.
+- `UserRepository` and `ProfileRepository` use Spring's `JdbcClient`. The profile query loads screens in display order and keeps profiles with no screens.
+- If you add a new `ScreenType`, update the SQL check constraint too. Existing SQLite tables need an explicit migration for constraint changes.
+
+Run `./mvnw test` to exercise startup, the carousel, login, restart behavior, and SQLite constraints using temporary databases.
 
 ## If startup fails with `ClassNotFoundException: Profile`
 
